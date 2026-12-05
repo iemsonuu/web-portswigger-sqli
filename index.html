@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SQL injection notes for PortSwigger labs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --bg:#ececee;--surface:#f5f5f6;--code:#e3e3e6;--ink:#1c1d21;--ink2:#575963;--line:#d2d3d8;
+  --accent:#ff6a2b;--accent-text:#b43c09;--on:#17181b;
+}
+:root[data-theme="dark"]{
+  --bg:#17181b;--surface:#212227;--code:#1f2024;--ink:#ececee;--ink2:#9a9ca6;--line:#2d2f35;
+  --accent-text:#ff8f5c;
+}
+*{box-sizing:border-box}
+html,body{overflow-x:clip;margin:0}
+html{scroll-padding-top:5rem}
+body{background:var(--bg);color:var(--ink);font:400 1rem/1.6 var(--sans);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+h1,h2,h3{font-weight:600;text-wrap:balance;overflow-wrap:break-word;min-width:0}
+h1{font-size:clamp(2rem,4.5vw,3rem);line-height:1.1;letter-spacing:-.02em;margin:0 0 1rem}
+h2{font-size:1.25rem;margin:2.5rem 0 .5rem}
+h3{font-size:1.05rem;margin:0 0 .35rem}
+p,li{text-wrap:pretty;max-width:68ch}
+p{margin:.5rem 0 0}
+.lead{font-size:1.2rem;color:var(--ink2);max-width:56ch}
+code{font-family:var(--mono);font-size:.875em;background:var(--code);padding:.12em .42em;border-radius:6px;overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{font:inherit;color:inherit}
+
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  padding:.75rem clamp(1rem,3vw,2rem);padding-top:calc(.75rem + env(safe-area-inset-top,0px));
+  background:var(--bg);border-bottom:1px solid var(--line)}
+.brand b{font-weight:600;letter-spacing:-.01em}
+.brand span{color:var(--ink2);font-size:.875rem;margin-left:.75rem}
+.act{display:flex;gap:.5rem}
+.btn{font-size:.875rem;padding:.5rem .95rem;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;
+  transition:background-color .15s,border-color .15s,transform .15s}
+.btn:hover{border-color:var(--ink2)}
+.btn:active{transform:translateY(1px)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.btn.pri:hover{background:var(--accent-text);border-color:var(--accent-text);color:#fff}
+
+.shell{display:grid;grid-template-columns:minmax(0,16.5rem) minmax(0,1fr);max-width:82rem;margin:0 auto;padding:0 clamp(1rem,3vw,2rem)}
+.side{position:sticky;top:4.25rem;align-self:start;padding:2rem 1.5rem 2rem 0;max-height:calc(100vh - 4.25rem);overflow-y:auto}
+.grp{font-size:.75rem;color:var(--ink2);margin:1.1rem 0 .25rem .75rem}
+.grp:first-child{margin-top:0}
+#nav button{display:block;width:100%;text-align:start;background:none;border:0;border-radius:8px;padding:.5rem .75rem;cursor:pointer;
+  color:var(--ink2);font-size:.9375rem;transition:background-color .15s,color .15s}
+#nav button:hover{background:var(--surface);color:var(--ink)}
+#nav button[aria-current="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:inset 2px 0 0 var(--accent)}
+.doc{padding:2.5rem 0 6rem clamp(0rem,3vw,3rem);max-width:52rem;min-width:0}
+
+.cw{position:relative}
+.code{font-family:var(--mono);font-size:.9375rem;line-height:1.7;background:var(--code);border:1px solid var(--line);
+  border-radius:12px;padding:1.1rem 1.25rem;margin:.75rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.cw .code{padding-right:5.5rem}
+.cp{position:absolute;top:.6rem;right:.6rem;padding:.3rem .7rem;font-size:.8125rem}
+.step{border-top:1px solid var(--line);padding:1.35rem 0}
+.step:first-of-type{border-top:none}
+.stepn{display:inline-flex;align-items:center;justify-content:center;width:1.6rem;height:1.6rem;border-radius:50%;
+  background:var(--surface);border:1px solid var(--line);font-size:.8125rem;color:var(--ink2);margin-right:.5rem;flex:none}
+.stephead{display:flex;align-items:center}
+.why{margin-top:.6rem;padding:.7rem .9rem;background:var(--surface);border-radius:10px;border:1px solid var(--line)}
+.why b{color:var(--accent-text)}
+ul{margin:.75rem 0 0;padding-left:1.2rem;display:grid;gap:.5rem;max-width:68ch}
+
+.stage{position:fixed;inset:0;z-index:20;display:none;grid-template-rows:1fr auto;background:var(--bg);cursor:pointer;
+  padding:clamp(1.5rem,5vw,4rem);padding-bottom:calc(clamp(1.5rem,5vw,4rem) + 2.5rem + env(safe-area-inset-bottom,0px))}
+.stage.open{display:grid}
+#slide{align-self:center;width:100%;max-width:70rem;margin:0 auto}
+#slide .tag{font-size:clamp(1rem,2vw,1.35rem);color:var(--ink2);margin:0 0 .5rem}
+#slide h2{font-size:clamp(1.6rem,4.2vw,2.6rem);margin:0 0 1.25rem;color:var(--ink2)}
+#slide h3{font-size:clamp(2rem,5.5vw,3.5rem);margin:0 0 1.5rem}
+#slide .lead{font-size:clamp(1.2rem,2.6vw,1.9rem);max-width:none}
+#slide .code{font-size:clamp(1rem,2.2vw,1.7rem);padding:1.5rem 1.75rem}
+#slide .why{font-size:clamp(1.05rem,2.2vw,1.6rem);max-width:none;padding:1.25rem 1.5rem}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;color:var(--ink2);font-size:.875rem;font-variant-numeric:tabular-nums}
+
+@media (max-width:760px){
+  .brand span{display:none}
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;padding:1rem 0 0;overflow-x:auto;max-height:none}
+  .grp{display:none}
+  #nav{display:flex;gap:.25rem}
+  #nav button{white-space:nowrap}
+  .doc{padding:1.5rem 0 4rem}
+  .bar span:nth-child(2){display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{body>*:not(#wm-bar){display:none!important}body::before{content:"Printing is disabled.";display:block;padding:2.5rem;color:CanvasText}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>SQL injection notes</b><span>for PortSwigger labs</span></div>
+  <div class="act">
+    <button class="btn" id="theme" aria-label="Switch theme"></button>
+    <button class="btn pri" id="go">Present</button>
+  </div>
+</header>
+<div class="shell">
+  <aside class="side"><nav id="nav" aria-label="Topics"></nav></aside>
+  <main class="doc" id="doc"><noscript>This guide needs JavaScript to show its notes.</noscript></main>
+</div>
+<div class="stage" id="stage" role="dialog" aria-label="Presentation">
+  <div id="slide"></div>
+  <div class="bar"><span id="count"></span><span>Arrow keys / click to advance, Esc to exit</span><button class="btn" id="x">Exit</button></div>
+</div>
+<script>
+/* One entry per lab. steps[] follows the same order as the real PortSwigger walkthrough,
+   so Present mode and the live lab stay in sync, one click = one step. */
+const T=[
+
+{g:'Authentication bypass',id:'login',t:'SQL injection: login bypass',
+ goal:'Log in as administrator without knowing the password, by breaking the login query itself.',
+ concept:'Most login forms run a query like <code>SELECT * FROM users WHERE username=\'INPUT\' AND password=\'INPUT\'</code>. If the app pastes your input straight into that string with no safety in between, you can change what the query actually says — not just what value it checks.',
+ steps:[
+  {t:'Try a single quote',i:'In the username field, type just a single quote (<code>\'</code>) and submit the form.',c:"'",w:'This breaks the quoting the developer expected. If the page errors or behaves oddly, the input is reaching raw SQL unescaped — the injection point is confirmed.'},
+  {t:'Close the string and comment out the rest',i:'Now try the username <code>administrator\'--</code> with any password.',c:"administrator'--",w:'The quote closes the string the query opened around the username. Everything after <code>--</code> is now a SQL comment, so the password check is never evaluated at all.'},
+  {t:'Submit and check the result',i:'Submit the form and see whether you\'re logged in as administrator.',w:'If the query becomes effectively <code>WHERE username=\'administrator\'</code> with the password check commented away, the database only has to confirm that account exists — which it does.'}
+ ],
+ mistakes:['MySQL needs a space after <code>--</code>, or use <code>#</code> instead.','Using a double quote when the query actually uses single quotes.','Typing the payload in the password field instead of the username field.'],
+ prevention:['Parameterized queries, so user input is always treated as data, never as SQL.','Never build SQL by joining strings together.','Hash passwords and rate-limit logins as extra layers.']},
+
+{g:'UNION attacks',id:'u-cols',t:'UNION: find the column count',
+ goal:'Work out how many columns the original query returns, since UNION requires an exact match before anything else is possible.',
+ concept:'<code>UNION</code> combines the results of two SELECT statements into one result set — but only if both return the same number of columns, with compatible data types in each position. Before injecting anything useful, you must discover that number by trial.',
+ steps:[
+  {t:'Capture the category request',i:'In Burp, find the product category request (e.g. <code>GET /filter?category=Accessories</code>) and send it to Repeater.',w:'Repeater lets you edit and resend this one request as many times as it takes, without reloading the page each time.'},
+  {t:'Try UNION SELECT NULL',i:'Append the payload below to the category value and send.',c:"' UNION SELECT NULL--",w:'NULL is compatible with almost any column type, so a failure here means only one thing: the column count is wrong, not the data type.'},
+  {t:'Add one more NULL and repeat',i:'If it still errors, try two NULLs, then three, increasing by one each time.',c:"' UNION SELECT NULL,NULL--",w:'You\'re climbing toward the real column count. Each extra NULL tests the next possible count.'},
+  {t:'Stop when the error disappears',i:'Keep adding NULLs until the request succeeds instead of erroring.',c:"' UNION SELECT NULL,NULL,NULL--",w:'The count that finally works — in this example, three — is the number of columns the original query returns. You need that exact count for every later UNION payload in this lab.'}
+ ],
+ mistakes:['Stopping at the first success without confirming the app actually shows the UNION row (not just a 200 status).','Forgetting that MySQL needs a space after <code>--</code>.','Confusing this with the alternative <code>ORDER BY n</code> method, which climbs a single number instead of adding commas.'],
+ prevention:['Parameterized queries remove the injection point entirely — there is no column count to discover if input is never concatenated into SQL.']},
+
+{g:'UNION attacks',id:'u-text',t:'UNION: find a text-compatible column',
+ goal:'Even with the right column count, find out which of those columns can actually display a text string, before trying to extract real data through it.',
+ concept:'A column built to hold a product ID (an integer) will throw a type error the moment you push text into it. Before extracting usernames and passwords, you need to know exactly which column position in the UNION will safely carry text.',
+ steps:[
+  {t:'Confirm the column count',i:'Re-send the working NULL payload from the previous lab to confirm the count (three, in this example).',c:"' UNION SELECT NULL,NULL,NULL--",w:'Every payload in this step must use that same column count, or you\'ll get a count error instead of a useful answer.'},
+  {t:'Get the lab\'s random marker string',i:'PortSwigger gives you a random string to look for in the response — note it down exactly.',w:'You need a value you can recognise unambiguously in the page output, so you know for certain which column echoed it back.'},
+  {t:'Test column 1',i:'Put the marker string in the first position, NULL in the rest, and send.',c:"' UNION SELECT 'abcdef',NULL,NULL--",w:'If this errors, that column doesn\'t accept text — move on to the next position.'},
+  {t:'Test column 2, then column 3',i:'Repeat, moving the marker string one column at a time.',c:"' UNION SELECT NULL,'abcdef',NULL--",w:'Testing one column per request — never several at once — is what tells you unambiguously which single position is the text-compatible one.'},
+  {t:'Record which position displayed the string',i:'Note the column index where the marker string actually appeared on the page.',w:'That position is where every future payload in this lab family will put real text data.'}
+ ],
+ mistakes:['Assuming the first column is always the text-friendly one — it often isn\'t.','Testing two columns in the same request, which hides which one actually worked.','Forgetting the NULL placeholders still have to add up to the column count from the previous step.'],
+ prevention:['Parameterized queries — there is no safe way to patch just the type-leak without removing the injection itself.']},
+
+{g:'UNION attacks',id:'u-retrieve',t:'UNION: retrieve data from another table',
+ goal:'Combine the column count and the text-compatible column to pull real usernames and passwords straight into the page, and log in as administrator.',
+ concept:'This lab already tells you the table is called <code>users</code> with <code>username</code> and <code>password</code> columns — no guessing needed yet (a later lab covers discovering unknown table/column names). The job here is purely to construct the final UNION.',
+ steps:[
+  {t:'Confirm columns and text compatibility',i:'Send a payload with two placeholder strings to prove both positions accept text.',c:"' UNION SELECT 'abc','def'--",w:'If both <code>abc</code> and <code>def</code> appear in the response, you\'ve confirmed: two columns, both text-compatible — everything needed for the next step.'},
+  {t:'Replace the placeholders with real columns',i:'Swap <code>\'abc\'</code> and <code>\'def\'</code> for the real column names, from the real table.',c:"' UNION SELECT username,password FROM users--",w:'This is the payoff of the previous two labs: the database now hands back actual usernames and passwords, in the same two positions you already proved were safe.'},
+  {t:'Find the administrator row',i:'Scan the response for the row where <code>username = administrator</code> and note the password next to it.',w:'That password is the real credential — the database just handed it to you directly, with no guessing.'},
+  {t:'Log in',i:'Go to My Account, enter <code>administrator</code> and the extracted password, and log in.',w:'A successful login confirms the whole chain worked end to end.'}
+ ],
+ mistakes:['Using the wrong table or column name — this lab tells you them; a later lab (database enumeration) shows how to discover them when you don\'t.','Forgetting both selected values still have to land in text-compatible positions.'],
+ prevention:['Parameterized queries; least-privilege database accounts, so even a working injection can\'t read the users table.']},
+
+{g:'UNION attacks',id:'u-concat',t:'UNION: squeeze two values into one column',
+ goal:'When only one column out of several accepts text, still get both username and password out through that single column, in one request.',
+ concept:'Sometimes only one column in the UNION turns out to be text-compatible. You can\'t put two values into two text columns if only one exists — so instead you join (concatenate) both values into one string, separated by a character that won\'t appear in the data itself.',
+ steps:[
+  {t:'Confirm the column count',i:'Find the count for this lab\'s query (two, in this example).',c:"' UNION SELECT NULL,NULL--",w:'Same first move as every UNION lab — know the count before anything else.'},
+  {t:'Find the one text-compatible column',i:'Test each position; this lab only has one that accepts text — the second.',c:"' UNION SELECT NULL,'abc'--",w:'Confirms exactly one usable column, which is the whole reason concatenation is needed here instead of the simpler two-column retrieval from the previous lab.'},
+  {t:'Join username and password with a separator',i:'Build a single string combining both values, with a separator character like <code>~</code> in between.',c:"' UNION SELECT NULL,username||'~'||password FROM users--",w:'<code>||</code> is the string-concatenation operator (PostgreSQL/Oracle). The separator lets you tell exactly where the username ends and the password begins once both are squeezed into one field — <code>administrator~secret123</code> is unambiguous, <code>administratorsecret123</code> is not.'},
+  {t:'Split the result and log in',i:'Find the <code>administrator~...</code> row, split on <code>~</code> to get the password, then log in via My Account.',w:'This proves you can retrieve any number of values through a single usable column, as long as you can tell them apart afterwards.'}
+ ],
+ mistakes:['Picking a separator character that could itself appear inside a password, making the split ambiguous.','Forgetting <code>||</code> is PostgreSQL/Oracle syntax — MySQL uses <code>CONCAT()</code> instead.'],
+ prevention:['Parameterized queries, same as every UNION variant — the fix never depends on how creatively the data is read back out.']},
+
+{g:'Database enumeration',id:'oracle',t:'Listing database contents on Oracle',
+ goal:'Discover an unknown table name and its columns on an Oracle database, then extract the administrator\'s credentials.',
+ concept:'Oracle keeps its own metadata in special views, not the standard <code>information_schema</code> most other databases use. It also requires a <code>FROM</code> clause on every SELECT — even one returning a fixed value — which is what its one-row dummy table, <code>DUAL</code>, is for. Oracle also stores unquoted identifiers in uppercase, so discovered names come back as e.g. <code>USERS_ABCDEF</code>.',
+ steps:[
+  {t:'Confirm columns and test DUAL',i:'Send a two-value test payload using <code>DUAL</code> as the source table.',c:"' UNION SELECT 'abc','def' FROM dual--",w:'Proves UNION works and that this database needs <code>FROM dual</code> for any fixed-value SELECT — the Oracle-specific wrinkle this whole lab is about.'},
+  {t:'List every table with ALL_TABLES',i:'Query Oracle\'s own table-metadata view instead of guessing names.',c:"' UNION SELECT table_name,NULL FROM all_tables--",w:'<code>ALL_TABLES</code> is Oracle\'s equivalent of <code>information_schema.tables</code>. This returns every table name the app\'s database account can see.'},
+  {t:'Spot the users table',i:'Scan the result for a name like <code>USERS_ABCDEF</code> (a random suffix, different every lab instance) and record it exactly.',w:'The random suffix exists so students can\'t hardcode a table name — you must read it from your own lab\'s actual output.'},
+  {t:'List that table\'s columns with ALL_TAB_COLUMNS',i:'Query column metadata filtered to the table you just found.',c:"' UNION SELECT column_name,NULL FROM all_tab_columns WHERE table_name='USERS_ABCDEF'--",w:'<code>ALL_TAB_COLUMNS</code> is the column-level equivalent. The table name must be uppercase and exact, since that\'s how Oracle stored it.'},
+  {t:'Identify the username and password columns',i:'Note the two column names that look like <code>USERNAME_...</code> and <code>PASSWORD_...</code>.',w:'Both carry random suffixes too — you now have everything needed to pull real data.'},
+  {t:'Retrieve the credentials',i:'UNION-select the real column names from the real table name.',c:"' UNION SELECT USERNAME_GHIJKL,PASSWORD_MNOPQR FROM USERS_ABCDEF--",w:'This is the exact same technique as the basic UNION retrieval lab — the only extra work was discovering the names first, using Oracle\'s dictionary instead of already knowing them.'},
+  {t:'Log in as administrator',i:'Find the <code>administrator</code> row, take its password, and log in via My Account.',w:'Confirms the full table → column → data chain worked.'}
+ ],
+ mistakes:['Reusing <code>information_schema</code> payloads from a non-Oracle lab — Oracle doesn\'t have it.','Forgetting <code>FROM dual</code> on a fixed-value SELECT, causing a syntax error instead of useful data.','Matching the table name in lowercase when Oracle stored it uppercase.','Using <code>LIMIT 1</code> — Oracle has no LIMIT; it uses <code>ROWNUM = 1</code> instead.'],
+ prevention:['Parameterized queries; restrict the app\'s database account from reading <code>ALL_TABLES</code>/<code>ALL_TAB_COLUMNS</code> it doesn\'t functionally need.']},
+
+{g:'Database enumeration',id:'nonoracle',t:'Listing database contents on non-Oracle databases',
+ goal:'Do the same table-and-column discovery on MySQL, PostgreSQL, or similar, using the standard metadata views instead of Oracle\'s.',
+ concept:'Most non-Oracle databases expose their own structure through <code>information_schema</code>, a standard set of views every student will meet again outside this course. The discovery order is identical in spirit to the Oracle lab — tables, then columns, then the real data — only the view names differ.',
+ steps:[
+  {t:'Confirm the column count and text compatibility',i:'Send a two-value test payload with no special dummy table needed.',c:"' UNION SELECT 'abc','def'--",w:'Unlike Oracle, most non-Oracle databases don\'t require a FROM clause for a fixed-value SELECT, so this step is simpler here.'},
+  {t:'List every table with information_schema.tables',i:'Query the standard metadata view for table names.',c:"' UNION SELECT table_name,NULL FROM information_schema.tables--",w:'This is the non-Oracle equivalent of Oracle\'s <code>ALL_TABLES</code> — it lists every table the app\'s database account can see.'},
+  {t:'Spot the users table',i:'Scan for a name like <code>users_abcdef</code> (random suffix) and record it exactly.',w:'Same reasoning as the Oracle lab: the random suffix forces you to read your own instance\'s actual output rather than guessing.'},
+  {t:'List that table\'s columns with information_schema.columns',i:'Query column metadata filtered to the discovered table name.',c:"' UNION SELECT column_name,NULL FROM information_schema.columns WHERE table_name='users_abcdef'--",w:'The non-Oracle equivalent of <code>ALL_TAB_COLUMNS</code>. The table name here stays lowercase, unlike Oracle.'},
+  {t:'Identify the username and password columns',i:'Note the two column names with their own random suffixes.',w:'Everything you need to construct the final retrieval payload is now known.'},
+  {t:'Retrieve the credentials and log in',i:'UNION-select the real columns and table, find the administrator row, and log in.',c:"' UNION SELECT username_ghijkl,password_mnopqr FROM users_abcdef--",w:'Identical final move to the Oracle lab — only the metadata view names were different along the way.'}
+ ],
+ mistakes:['Assuming every database uses <code>information_schema</code> the same way — always confirm the DBMS first.','Forgetting the generated table/column suffixes are random per lab instance and must be copied exactly.'],
+ prevention:['Parameterized queries; least-privilege accounts so metadata views reveal nothing useful even if read.']},
+
+{g:'Blind SQL injection',id:'cond-resp',t:'Blind: conditional responses',
+ goal:'Extract an administrator password one character at a time, using only a visible TRUE/FALSE signal on the page — the database never shows its data directly.',
+ concept:'When the page only ever shows a "Welcome back" message or doesn\'t, that message is your entire information channel. Every payload becomes a yes/no question. The key building block is a subquery compared to a fixed value: <code>(SELECT \'a\' FROM users LIMIT 1)=\'a\'</code> is TRUE only if that inner query actually returns a row — so existence, length, and eventually every character can all be tested this way.',
+ steps:[
+  {t:'Capture the TrackingId cookie',i:'Find a request carrying the TrackingId cookie and send it to Repeater.',w:'This cookie is the injection point for this whole family of blind labs.'},
+  {t:'Confirm a TRUE condition changes the page',i:'Append a condition that is always true.',c:"' AND '1'='1",w:'If the Welcome back message appears, you\'ve proven the app reacts differently to TRUE vs FALSE conditions — the signal this entire technique depends on.'},
+  {t:'Confirm a FALSE condition looks different',i:'Now append a condition that is always false.',c:"' AND '1'='2",w:'The message should disappear. Seeing both states confirms you have a reliable TRUE/FALSE channel before relying on it for real questions.'},
+  {t:'Check the users table has at least one row',i:'Ask whether any record exists in users.',c:"' AND (SELECT 'a' FROM users LIMIT 1)='a",w:'<code>LIMIT 1</code> forces the subquery to return at most one value, since a comparison needs exactly one — not several. A TRUE result confirms the table exists and isn\'t empty.'},
+  {t:'Check whether administrator exists',i:'Narrow the question to one specific account.',c:"' AND (SELECT 'a' FROM users WHERE username='administrator')='a",w:'Same idea, now filtered — this answers one very specific yes/no question: does this account exist at all?'},
+  {t:'Find the password length',i:'Binary-search the length by trying different thresholds.',c:"' AND (SELECT 'a' FROM users WHERE username='administrator' AND LENGTH(password)>10)='a",w:'Each test narrows the range — e.g. &gt;19 true, &gt;20 false tells you the password is exactly 20 characters. You need this before extracting characters, so you know when to stop.'},
+  {t:'Extract the first character',i:'Test one character at a time against the first position.',c:"' AND (SELECT SUBSTRING(password,1,1) FROM users WHERE username='administrator')='a",w:'<code>SUBSTRING(value, position, length)</code> isolates exactly one letter. SQL positions start at 1, not 0 — the first character is position 1.'},
+  {t:'Automate the remaining characters with Intruder',i:'Send the request to Burp Intruder, mark the guessed character as the payload position, and run a-z/0-9 against every position in turn.',w:'Testing every possible character by hand for 20 positions would take forever — Intruder does the repetitive work and flags which guess produced the Welcome back message.'},
+  {t:'Reconstruct and log in',i:'Assemble all 20 extracted characters into the full password, then log in as administrator.',w:'Confirms the full blind extraction worked, one bit of yes/no information at a time.'}
+ ],
+ mistakes:['Forgetting SQL string positions start at 1, not 0.','Not checking length first — guessing characters past the real end of the password wastes requests.','Testing characters by hand instead of automating with Intruder for anything beyond a quick check.'],
+ prevention:['Parameterized queries remove the TRUE/FALSE channel entirely — there is no condition left for the attacker to steer.']},
+
+{g:'Blind SQL injection',id:'cond-err',t:'Blind: conditional errors',
+ goal:'Extract data the same way as conditional responses, but using "does the request error out" as the signal — for apps with no visible TRUE/FALSE text to read.',
+ concept:'<code>CASE WHEN</code> is SQL\'s if/else: <code>CASE WHEN condition THEN value_if_true ELSE value_if_false END</code>. By making the TRUE branch deliberately crash — dividing by zero — you get a guaranteed error exactly when your condition is true, and silence when it\'s false. That crash becomes the new yes/no channel.',
+ steps:[
+  {t:'Capture the TrackingId cookie',i:'Same injection point as the other blind labs — send the request to Repeater.',w:'Sets up the request you\'ll repeatedly modify.'},
+  {t:'Confirm the string context with a single quote',i:'Append one quote and observe an error, then two quotes and see it disappear.',c:"xyz'",w:'An error on one quote and no error on two (an escaped quote) confirms your input really is landing inside a SQL string.'},
+  {t:'Confirm this is Oracle and that concatenation works',i:'Use <code>||</code> to splice a harmless subquery onto the original string, with <code>FROM dual</code>.',c:"'||(SELECT '' FROM dual)||'",w:'Oracle needs a FROM clause even for a blank value — DUAL is its built-in one-row dummy table. If this runs clean, you\'ve confirmed both the DBMS and that your injected SQL is actually executing.'},
+  {t:'Confirm the users table exists',i:'Query it with <code>ROWNUM = 1</code> instead of LIMIT.',c:"'||(SELECT '' FROM users WHERE ROWNUM = 1)||'",w:'Oracle has no <code>LIMIT</code>; <code>ROWNUM = 1</code> restricts the result to a single row the same way, which a scalar comparison requires.'},
+  {t:'Build the conditional error',i:'Wrap a deliberate division-by-zero inside the TRUE branch of a CASE.',c:"'||(SELECT CASE WHEN (1=1) THEN TO_CHAR(1/0) ELSE '' END FROM dual)||'",w:'When the condition is true, <code>TO_CHAR(1/0)</code> forces Oracle to evaluate an impossible division and throw an error (HTTP 500). When false, the ELSE branch runs instead and nothing breaks.'},
+  {t:'Check whether administrator exists',i:'Put the real question inside the CASE condition.',c:"'||(SELECT CASE WHEN (1=1) THEN TO_CHAR(1/0) ELSE '' END FROM users WHERE username='administrator')||'",w:'An error now means: a row matching <code>username=\'administrator\'</code> was found and the CASE got evaluated. No error means no matching row.'},
+  {t:'Find the password length',i:'Swap the condition for a length test, trying different thresholds.',c:"'||(SELECT CASE WHEN LENGTH(password)>19 THEN TO_CHAR(1/0) ELSE '' END FROM users WHERE username='administrator')||'",w:'Same binary-search idea as conditional responses, just read through "did it error" instead of "did the message appear."'},
+  {t:'Extract characters with SUBSTR',i:'Test one character per position, same logic as before but wrapped in CASE.',c:"'||(SELECT CASE WHEN SUBSTR(password,1,1)='a' THEN TO_CHAR(1/0) ELSE '' END FROM users WHERE username='administrator')||'",w:'Oracle uses <code>SUBSTR</code> rather than <code>SUBSTRING</code>. An error confirms the guessed character is correct for that position.'},
+  {t:'Automate with Intruder, reading HTTP 500',i:'Send to Intruder, mark the guessed character, run a-z/0-9, and look for which attempt returned status 500 instead of 200.',w:'Here the signal is the status code, not a page message — HTTP 500 means the deliberate error fired, confirming that character.'},
+  {t:'Reconstruct the password and log in',i:'Assemble all discovered characters, then log in as administrator.',w:'Confirms the full chain: existence check, length, then character-by-character extraction, all read through errors instead of visible text.'}
+ ],
+ mistakes:['Forgetting the ELSE branch, which leaves the FALSE case undefined.','Mixing up which branch actually throws — easy to get the TRUE/FALSE logic backwards.','Assuming the app surfaces the error back to you at all — some apps swallow it silently.'],
+ prevention:['Parameterized queries; never show raw database errors to the browser — log them server-side and return a generic message instead.']},
+
+{g:'Blind SQL injection',id:'time-delay',t:'Blind: time delays',
+ goal:'Confirm — and extract data from — an injection with zero visible difference on the page at all, by measuring how long the response takes.',
+ concept:'When there\'s no visible TRUE/FALSE text and no visible error either, the one thing you can always measure is response time. <code>pg_sleep(n)</code> (PostgreSQL) deliberately pauses the database for n seconds. A request that takes 10 seconds longer than normal — only when your injected SQL actually runs — proves the injection works, with zero reliance on anything the page shows.',
+ steps:[
+  {t:'Capture the TrackingId cookie and measure a normal response',i:'Send a few unmodified requests through Repeater and note the typical response time.',w:'This baseline is essential — without it, a slow network could later be mistaken for a successful delay.'},
+  {t:'Inject an unconditional 10-second delay',i:'Close the string, concatenate a sleep call, and comment out the rest.',c:"x'||pg_sleep(10)--",w:'<code>||</code> is PostgreSQL\'s concatenation operator, splicing the sleep call onto the original cookie value. If the response now takes about 10 seconds longer than the baseline, your injected SQL is definitely executing.'},
+  {t:'Make the delay conditional',i:'Wrap the sleep inside a CASE so it only fires when a real question is TRUE.',c:"x'||(SELECT CASE WHEN (1=1) THEN pg_sleep(10) ELSE pg_sleep(0) END)--",w:'This turns the fixed delay into a genuine yes/no channel: TRUE waits 10 seconds, FALSE returns immediately — the same logic as conditional responses, just timed instead of read.'},
+  {t:'Check whether administrator exists',i:'Put the real condition inside the CASE.',c:"x'||(SELECT CASE WHEN username='administrator' THEN pg_sleep(10) ELSE pg_sleep(0) END FROM users)--",w:'A 10-second delay now means the administrator account was found; an instant response means it wasn\'t.'},
+  {t:'Find the password length, then extract characters',i:'Replace the condition with a length test, then a <code>SUBSTRING</code> character test, same structure as conditional responses.',c:"x'||(SELECT CASE WHEN SUBSTRING(password,1,1)='a' THEN pg_sleep(10) ELSE pg_sleep(0) END FROM users WHERE username='administrator')--",w:'Every bit of information that conditional responses got from a message, and conditional errors got from a crash, time delays get from a stopwatch — same underlying yes/no logic throughout.'},
+  {t:'Automate with Intruder, reading response time',i:'Send to Intruder, mark the guessed character, and use the Columns view to sort by response time instead of Grep-Match.',w:'The slow response (around 10 seconds) stands out from the fast ones, telling you which guessed character was correct.'},
+  {t:'Reconstruct the password and log in',i:'Assemble all extracted characters and log in as administrator.',w:'Confirms you can extract a full password purely from timing, with no visible signal on the page at all.'}
+ ],
+ mistakes:['Not measuring a baseline first, so a slow network gets mistaken for a successful injection.','Using MySQL\'s <code>SLEEP()</code> syntax against a PostgreSQL target — every DBMS has its own delay function.','Accidentally editing the session cookie instead of the tracking cookie, which can invalidate the whole request.'],
+ prevention:['Parameterized queries — hiding errors or messages doesn\'t help here, since the database still executes the delay regardless of what the page shows.']},
+
+{g:'Error-based SQL injection',id:'visible-error',t:'Visible error-based SQL injection',
+ goal:'Read the actual value — not just true/false — straight out of a verbose database error message, in one request instead of many.',
+ concept:'Some databases, when a type conversion fails, put the value they tried and failed to convert directly into the error text — e.g. <code>invalid input syntax for type integer: "administrator"</code>. <code>CAST(value AS int)</code> deliberately forces that failure. This turns the error message itself into the data channel: the whole string comes back at once, with no character-by-character guessing needed.',
+ steps:[
+  {t:'Confirm the injection point with a single quote',i:'Append a quote to the TrackingId cookie and observe the verbose error.',c:"xyz'",w:'A detailed SQL error confirms your input lands inside a raw query, and the error text itself may reveal the query\'s structure.'},
+  {t:'Comment out the rest of the query',i:'Add <code>--</code> after the quote and confirm the error disappears.',c:"xyz'--",w:'Proves the comment is correctly swallowing whatever the original query had left over.'},
+  {t:'Shorten the cookie to make room for the payload',i:'Drop the original random value entirely, since long payloads can get truncated and lose the trailing <code>--</code>.',c:"' AND 1=CAST((SELECT 1) AS int)--",w:'A character-limit truncation silently removing your comment causes a confusing syntax error instead of the real one — shortening the cookie first avoids that trap.'},
+  {t:'Test the CAST with a harmless subquery',i:'Wrap <code>SELECT 1</code> in CAST, comparing it with <code>1=</code> in front.',c:"' AND 1=CAST((SELECT 1) AS int)--",w:'<code>AND</code> needs a Boolean, but CAST returns a plain value — the <code>1=</code> wrapper turns it back into a true/false the query will accept.'},
+  {t:'Swap in a real column',i:'Replace <code>SELECT 1</code> with a query for the username column.',c:"' AND 1=CAST((SELECT username FROM users) AS int)--",w:'Tries to convert a real username into a number, which should fail — but may first trip a different error about multiple rows.'},
+  {t:'Add LIMIT 1 to force a single row',i:'Restrict the subquery to one row, since a scalar comparison can\'t use several.',c:"' AND 1=CAST((SELECT username FROM users LIMIT 1) AS int)--",w:'Without this, a table with several users returns several rows, which a single comparison can\'t handle — <code>LIMIT 1</code> fixes that regardless of how many rows actually exist.'},
+  {t:'Read the username out of the error',i:'Send the request and read the error message directly.',w:'The conversion fails because a name like "administrator" isn\'t a valid integer, and the database\'s own error text echoes that exact value back to you — no guessing required.'},
+  {t:'Repeat for the password',i:'Swap <code>username</code> for <code>password</code> in the same payload.',c:"' AND 1=CAST((SELECT password FROM users LIMIT 1) AS int)--",w:'Same mechanism, same single request, now revealing the administrator\'s actual password in the error text.'},
+  {t:'Log in',i:'Use the extracted username and password at My Account.',w:'Confirms the whole technique: one crafted error, one full value revealed, no per-character extraction needed.'}
+ ],
+ mistakes:['Keeping the app\'s original cookie value in the payload and blowing past a character limit, which can truncate the closing <code>--</code>.','Forgetting the <code>1=</code> wrapper and getting a "must be a Boolean" error instead of the real one.','Assuming every error is this informative — most error-based techniques only confirm true/false, not the value itself.'],
+ prevention:['Parameterized queries; never return raw database error text to the client — log it server-side instead.']}
+
+];
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let topic=T[0], S=[], i=0;
+
+function cmdBlock(c){ return c ? `<div class="cw"><pre class="code">${esc(c)}</pre><button class="btn cp" type="button">Copy</button></div>` : ''; }
+
+function renderNotes(){
+  $('#doc').innerHTML = `
+    <h1>${topic.t}</h1>
+    <p class="lead">${topic.goal}</p>
+    <h2>Concept</h2>
+    <p>${topic.concept}</p>
+    <h2>Steps</h2>
+    ${topic.steps.map((s,idx)=>`
+      <div class="step">
+        <div class="stephead"><span class="stepn">${idx+1}</span><h3>${s.t}</h3></div>
+        <p>${s.i}</p>
+        ${cmdBlock(s.c)}
+        <div class="why"><b>Why:</b> ${s.w}</div>
+      </div>`).join('')}
+    <h2>Where it goes wrong</h2>
+    <ul>${topic.mistakes.map(m=>`<li>${m}</li>`).join('')}</ul>
+    <h2>The fix</h2>
+    <ul>${topic.prevention.map(m=>`<li>${m}</li>`).join('')}</ul>
+  `;
+  document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current', b.dataset.id===topic.id));
+  document.title=topic.t+' | SQL injection notes';
+}
+function pick(id){ topic=T.find(x=>x.id===id)||T[0]; renderNotes(); history.replaceState(null,'','#'+topic.id); }
+(function buildNav(){
+  let html='', last='';
+  T.forEach(x=>{ if(x.g!==last){ html+=`<div class="grp">${x.g}</div>`; last=x.g; } html+=`<button data-id="${x.id}">${x.t}</button>`; });
+  $('#nav').innerHTML=html;
+})();
+$('#nav').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) pick(b.dataset.id); });
+pick(location.hash.slice(1));
+
+function buildSlides(t){
+  const intro = `<p class="tag">${t.g}</p><h3>${t.t}</h3><p class="lead">${t.goal}</p><div class="why">${t.concept}</div>`;
+  const stepSlides = t.steps.map((s,idx)=>`<p class="tag">Step ${idx+1} of ${t.steps.length}</p><h2>${s.t}</h2><p class="lead">${s.i}</p>${cmdBlock(s.c)}<div class="why"><b>Why:</b> ${s.w}</div>`);
+  return [intro, ...stepSlides];
+}
+const open=()=>$('#stage').classList.contains('open');
+function show(k){ i=Math.max(0, Math.min(S.length-1,k)); $('#slide').innerHTML=S[i]; $('#count').textContent=`${i+1} of ${S.length}`; }
+function next(){ if(i<S.length-1) show(i+1); }
+function prev(){ if(i>0) show(i-1); }
+function start(){ S=buildSlides(topic); show(0); $('#stage').classList.add('open'); try{$('#stage').requestFullscreen().catch(()=>{});}catch(e){} }
+function stop(){ $('#stage').classList.remove('open'); if(document.fullscreenElement) document.exitFullscreen(); }
+$('#go').onclick=start;
+$('#x').onclick=e=>{ e.stopPropagation(); stop(); };
+$('#stage').onclick=next;
+document.addEventListener('fullscreenchange', ()=>{ if(open()&&!document.fullscreenElement) stop(); });
+document.addEventListener('keydown', e=>{
+  if(!open()) return;
+  if(['ArrowRight',' ','PageDown'].includes(e.key)){ e.preventDefault(); next(); }
+  else if(['ArrowLeft','PageUp'].includes(e.key)){ e.preventDefault(); prev(); }
+  else if(e.key==='Escape') stop();
+});
+
+/* Watermark pill + copy protection (deterrents only). Copy button is the sanctioned exception. */
+const WM="sonu.ohac";
+function mkBar(){ const b=document.createElement("div"); b.id="wm-bar";
+  b.style.cssText="position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483647;pointer-events:none;padding:.4rem .9rem;border-radius:99px;background:var(--surface);border:1px solid var(--line);font:400 .75rem var(--sans);color:var(--ink2);white-space:nowrap";
+  b.innerHTML='Crafted by <b style="font-family:var(--mono);font-weight:400;color:var(--ink)">'+WM+'</b>'; return b; }
+function seen(el){ if(!el||el.parentNode!==document.body) return false; const s=getComputedStyle(el),r=el.getBoundingClientRect();
+  return s.display!=="none"&&s.visibility!=="hidden"&&parseFloat(s.opacity)>=.5&&r.width>=40&&r.height>=10; }
+function ensureWM(){ const b=document.getElementById("wm-bar"); if(!seen(b)||b.textContent.indexOf(WM)<0){ if(b) b.remove(); document.body.appendChild(mkBar()); } }
+let allow=false;
+["copy","cut","dragstart","selectstart","contextmenu"].forEach(n=>document.addEventListener(n,e=>{ if(!allow) e.preventDefault(); }));
+document.addEventListener("keydown", e=>{ const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
+  if(e.key==="F12"||(c&&["s","u","p","a","c","x"].includes(k))||(c&&e.shiftKey&&["i","j","c","k"].includes(k))||(e.metaKey&&e.altKey&&["i","j","c","u"].includes(k))){ e.preventDefault(); e.stopPropagation(); } },true);
+async function copyText(txt,btn){ let ok=false;
+  try{ await navigator.clipboard.writeText(txt); ok=true; } catch(e){
+    const a=document.createElement("textarea"); a.value=txt; a.style.cssText="position:fixed;top:0;left:0;opacity:0;-webkit-user-select:text;user-select:text";
+    document.body.appendChild(a); a.select(); allow=true; try{ ok=document.execCommand("copy"); }catch(e2){} allow=false; a.remove(); }
+  btn.textContent=ok?"Copied":"Copy failed"; setTimeout(()=>{ btn.textContent="Copy"; },1500); }
+document.body.addEventListener('click', e=>{ const b=e.target.closest('.cp'); if(!b) return; const pre=b.previousElementSibling; copyText(pre.textContent,b); });
+ensureWM();
+new MutationObserver(ensureWM).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["style","class"]});
+setInterval(ensureWM,2000);
+
+function theme(m){ document.documentElement.dataset.theme=m; $('#theme').textContent=m==='dark'?'Light':'Dark'; try{localStorage.setItem('th',m);}catch(e){} ensureWM(); }
+let saved; try{ saved=localStorage.getItem('th'); }catch(e){}
+theme(saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('#theme').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+</script>
+</body>
+</html>
